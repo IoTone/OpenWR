@@ -15,7 +15,7 @@ import 'xr/glitch.dart';
 import 'xr/spyglass_link.dart';
 import 'xr/xr_controller.dart';
 
-const String xrVersion = '0.2.0';
+const String xrVersion = '0.2.1';
 
 // The glass palette: light on clear glass.
 const Color fog = Color(0xFFF3F4F1);

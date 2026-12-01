@@ -6,7 +6,7 @@ the full-colour picture joins a reel in space, and a glitched 128x64 1-bit
 version goes over BLE to Spyglass (an M5StickC Plus with a Unit Glass;
 firmware in `projects/prototypes/spyglass_stickcplus_espidforth`).
 
-Status, 0.2.0: worn and working on the Aura. Pinch takes a picture, the
+Status, 0.2.1: worn and working on the Aura. Pinch takes a picture, the
 photo shows in the viewfinder for 4 seconds, the reel holds it, and the
 glitched frame is on the Glass about 1.5 s after the capture (the camera
 itself takes 0.3 to 0.9 s). Not yet tried by a wearer: pinching the reel's
@@ -58,7 +58,10 @@ The flavor exists only when Gradle gets `-Pxr` (`tool/xr` passes it), so
   is never also a shutter press. Pinch a thumbnail or a chevron to step;
   `SEND TO GLASS` appears for a frame that is not the one on the Glass.
 - **Preview**: the capture fills the reticle box in full colour for 4 s
-  (`Scene.PREVIEW_MS`), then goes; a newer capture replaces it.
+  (`Scene.PREVIEW_MS`), then goes; a newer capture replaces it. Under the
+  photo: date and time, camera and resolution, format and size, exposure as
+  the camera reported it, and the crop. The same lines are saved beside the
+  picture as `cap_<stamp>.txt`.
 - **Send chip**, head-locked at the right edge: SENDING with a bar and
   percentage, then ON GLASS, gone after 3 s.
 - **Simulated goggl1**, head-locked low left: time and shot count.

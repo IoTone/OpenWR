@@ -92,17 +92,24 @@ class HintView(ctx: Context) : View(ctx) {
 
 /**
  * The capture, shown in the viewfinder at full fidelity for a few seconds
- * right after the click. It fills the reticle box exactly.
+ * right after the click. The photo fills the reticle box exactly; under it,
+ * on clear glass, are the date and time and how it was taken.
  */
 class PreviewView(ctx: Context) : View(ctx) {
     var photo: Bitmap? = null; set(v) { field = v; invalidate() }
+    var info: List<String> = emptyList(); set(v) { field = v; invalidate() }
 
-    companion object { const val W = 1146; const val H = 634 }
+    companion object { const val W = 1146; const val PHOTO_H = 634; const val LINE = 78; const val H = PHOTO_H + 4 * LINE + 16 }
 
     init { setBackgroundColor(Color.BLACK) }
 
     override fun onDraw(c: Canvas) {
-        photo?.let { c.drawBitmap(it, null, RectF(0f, 0f, W.toFloat(), H.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG)) }
+        photo?.let { c.drawBitmap(it, null, RectF(0f, 0f, W.toFloat(), PHOTO_H.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG)) }
+        info.take(4).forEachIndexed { i, line ->
+            val p = Ink.text(context, if (i == 0) Ink.FOG else Ink.MOSS)
+            while (p.measureText(line) > W - 8 && p.textSize > 44f) p.textSize -= 2f
+            c.drawText(line, 4f, PHOTO_H + 66f + i * LINE, p)
+        }
     }
 }
 

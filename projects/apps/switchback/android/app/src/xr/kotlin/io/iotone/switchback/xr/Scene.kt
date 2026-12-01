@@ -134,10 +134,11 @@ class Scene(
      * Show the capture in the viewfinder, in full colour, for [PREVIEW_MS];
      * then it is gone and the reel holds it. A newer capture replaces it.
      */
-    fun showPreview(path: String) {
+    fun showPreview(path: String, info: List<String>) {
         if (!built) return
         val bmp = runCatching { android.graphics.BitmapFactory.decodeFile(path) }.getOrNull() ?: return
         previewView.photo = bmp
+        previewView.info = info
         previewUntil = android.os.SystemClock.elapsedRealtime() + PREVIEW_MS
         Log.i(tag, "[scene] preview ${bmp.width}x${bmp.height} for $PREVIEW_MS ms")
     }
@@ -232,7 +233,8 @@ class Scene(
         val show = if (reticleVisible) ang > 24.0 else ang > 30.0
         if (show != reticleVisible) {
             reticleVisible = show
-            for (e in listOf<Entity>(brackets, ticks, hint, goggle)) e.setEnabled(show)
+            for (e in listOf<Entity>(brackets, ticks, goggle)) e.setEnabled(show)
+            hint.setEnabled(show && !previewOn)
             Log.i(tag, "[scene] reticle ${if (show) "shown" else "hidden"} (nearest panel at ${ang.toInt()} deg)")
         }
         // Head-locked, each at its own depth: coplanar panels fight.
@@ -245,10 +247,12 @@ class Scene(
         if (state.chipTitle.isNotEmpty()) lock(chip, 0.30f, 0.06f, -0.94f)
         // The fresh capture, just behind the brackets so they frame it.
         val showing = android.os.SystemClock.elapsedRealtime() < previewUntil
-        if (showing) lock(preview, 0f, 0f, -1.04f)
+        // The panel is taller than the photo by its text lines: centre the photo, not the panel.
+        if (showing) lock(preview, 0f, -(PreviewView.H - PreviewView.PHOTO_H) / 4000f, -1.04f)
         if (showing != previewOn) {
             previewOn = showing
             preview.setEnabled(showing)
+            if (show) hint.setEnabled(!showing)      // the hint sits where the details go
             if (!showing) previewView.photo = null
         }
     }

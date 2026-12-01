@@ -119,7 +119,7 @@ class XrMainActivity : FlutterFragmentActivity() {
             busy = false
             scene?.setBusy(false)
             shot.onSuccess {
-                scene?.showPreview(it.crop.absolutePath)
+                scene?.showPreview(it.crop.absolutePath, it.info)
                 toDart("captured", mapOf("path" to it.crop.absolutePath, "full" to it.full.absolutePath))
             }
                 .onFailure {

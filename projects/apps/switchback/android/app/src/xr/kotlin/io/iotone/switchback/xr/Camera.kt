@@ -44,7 +44,8 @@ object Camera {
     /** The reticle is 32 degrees wide; the reel keeps that part of the frame, 16:9. */
     const val RETICLE_DEG = 32.0
 
-    class Shot(val crop: File, val full: File, val ms: Long)
+    /** [info] is what the preview prints under the photo: when, which camera, how it was exposed. */
+    class Shot(val crop: File, val full: File, val ms: Long, val info: List<String>)
 
     @SuppressLint("MissingPermission")
     suspend fun capture(ctx: Context): Shot {
@@ -112,8 +113,12 @@ object Camera {
                 addTarget(reader.surface)
                 set(CaptureRequest.JPEG_QUALITY, 92.toByte())
             }.build()
-            session.capture(shot, null, handler)
+            val meta = CompletableDeferred<TotalCaptureResult>()
+            session.capture(shot, object : CameraCaptureSession.CaptureCallback() {
+                override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, result: TotalCaptureResult) { meta.complete(result) }
+            }, handler)
             val padded = withTimeout(5000) { got.await() }
+            val res = runCatching { withTimeout(1000) { meta.await() } }.getOrNull()
             val jpeg = trimJpeg(padded)
 
             val focal = ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
@@ -130,8 +135,25 @@ object Camera {
             val crop = File(dir, "cap_$stamp.jpg")
             FileOutputStream(crop).use { cropped.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             val ms = System.currentTimeMillis() - t0
-            Log.i(TAG, "[cam] id=$id ${still.width}x${still.height} fx=${fx.toInt()} warm=$warmFrames jpeg=${jpeg.size} (padded ${padded.size}) crop=${cw}x$chh ${ms} ms")
-            return Shot(crop, full, ms)
+            // Only what the camera actually reported is printed; a missing value is left out.
+            val expNs = res?.get(CaptureResult.SENSOR_EXPOSURE_TIME)
+            val iso = res?.get(CaptureResult.SENSOR_SENSITIVITY)
+            val fnum = res?.get(CaptureResult.LENS_APERTURE)
+            val exposure = listOfNotNull(
+                expNs?.takeIf { it > 0 }?.let { if (it >= 500_000_000L) "%.1f s".format(it / 1e9) else "1/${Math.round(1e9 / it)} s" },
+                iso?.let { "ISO $it" },
+                fnum?.takeIf { it > 0f }?.let { "f/%.1f".format(it) },
+                (res?.get(CaptureResult.LENS_FOCAL_LENGTH) ?: focal)?.let { "%.1f mm".format(it) },
+            ).joinToString("  ")
+            val info = listOf(
+                java.text.SimpleDateFormat("yyyy-MM-dd  HH:mm:ss", java.util.Locale.US).format(java.util.Date(stamp)),
+                "CAM $id  ${still.width}x${still.height}  JPEG ${jpeg.size / 1024} KB",
+                exposure,
+                "CROP ${cw}x$chh  ${RETICLE_DEG.toInt()} DEG",
+            ).filter { it.isNotEmpty() }
+            File(dir, "cap_$stamp.txt").writeText(info.joinToString("\n"))
+            Log.i(TAG, "[cam] id=$id ${still.width}x${still.height} fx=${fx.toInt()} warm=$warmFrames jpeg=${jpeg.size} (padded ${padded.size}) crop=${cw}x$chh ${ms} ms | $exposure")
+            return Shot(crop, full, ms, info)
         } finally {
             runCatching { device?.close() }
             runCatching { reader.close() }
