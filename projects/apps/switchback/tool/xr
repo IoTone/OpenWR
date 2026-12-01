@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# tool/xr — build and install SwitchbackXR (the xr flavor) on the Android XR puck.
+#
+#   tool/xr build      build the debug APK
+#   tool/xr install    build, install, grant permissions, launch
+#   tool/xr logcat     follow the SwitchbackXR and flutter tags
+#   tool/xr grant      grant the runtime permissions over adb
+#
+# A phone is often attached too, so the XR device is picked by feature.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+PKG=io.iotone.switchback.xr
+APK=build/app/outputs/flutter-apk/app-xr-debug.apk
+ADB="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
+
+pick_device() {
+  XR="${ANDROID_SERIAL:-}"
+  if [ -z "$XR" ]; then
+    for s in $("$ADB" devices | awk '/device$/{print $1}'); do
+      if "$ADB" -s "$s" shell pm list features </dev/null 2>/dev/null | grep -q xr.api.spatial; then XR="$s"; break; fi
+    done
+  fi
+  [ -n "$XR" ] || { echo "no Android XR device on adb" >&2; exit 1; }
+  export ANDROID_SERIAL="$XR"
+}
+
+build() { flutter build apk --debug --flavor xr -t lib/main_xr.dart --android-project-arg xr=true; }
+
+grant() {
+  for p in CAMERA HAND_TRACKING BLUETOOTH_SCAN BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do
+    "$ADB" shell pm grant "$PKG" "android.permission.$p" </dev/null 2>/dev/null || echo "grant $p refused"
+  done
+}
+
+case "${1:-build}" in
+  build)   build ;;
+  install) build || exit 1; pick_device; "$ADB" install -r "$APK" || exit 1; grant
+           "$ADB" shell am start -n "$PKG/io.iotone.switchback.xr.XrMainActivity" </dev/null ;;
+  grant)   pick_device; grant ;;
+  logcat)  pick_device; "$ADB" logcat -s SwitchbackXR:V flutter:V ;;
+  *)       echo "usage: tool/xr build|install|grant|logcat" >&2; exit 2 ;;
+esac

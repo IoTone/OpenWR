@@ -100,3 +100,10 @@ heart rate from a strap over the standard Bluetooth Heart Rate service:
 Trailhead → Heart rate, verified with a Scosche Rhythm 24; no vendor SDK). The session HUD is a mode
 inside the weather bundle (`15-session.fs`) rather than a second bundle:
 switching costs one word instead of an 8 KB push.
+
+## SwitchbackXR on Android XR
+
+The same project builds SwitchbackXR for the XREAL Aura as its `xr` flavor
+(`tool/xr install`). It captures pictures on the glasses and sends glitched
+1-bit frames to Spyglass over BLE. See
+[docs/SWITCHBACKXR-ANDROIDXR.md](docs/SWITCHBACKXR-ANDROIDXR.md).
